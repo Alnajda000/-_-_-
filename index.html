@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>رحلة الغذاء الذكي 🍎</title>
+<style>
+  body { font-family: Arial, sans-serif; margin:0; padding:0; overflow:hidden; background: linear-gradient(to bottom, #a0eafc, #ffffff); }
+  canvas { display:block; margin:0 auto; background:#cce7ff; border:2px solid #333; }
+  #scoreBoard { position:absolute; top:10px; left:10px; font-size:20px; font-weight:bold; background:rgba(255,255,255,0.7); padding:5px 10px; border-radius:10px; }
+  #message { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:24px; font-weight:bold; text-align:center; display:none; }
+</style>
+</head>
+<body>
+
+<div id="scoreBoard">النقاط: 0</div>
+<div id="message"></div>
+<canvas id="gameCanvas" width="500" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let score = 0;
+let foods = [];
+let foodSpeed = 2;
+let gameOver = false;
+
+// أصوات
+const soundHealthy = new Audio('https://www.soundjay.com/buttons/sounds/button-3.mp3');
+const soundUnhealthy = new Audio('https://www.soundjay.com/buttons/sounds/button-10.mp3');
+
+const player = { x: canvas.width/2-25, y: canvas.height-80, width:50, height:50, speed:7 };
+
+document.addEventListener('keydown', e=>{
+  if(e.key==='ArrowLeft') player.x -= player.speed;
+  if(e.key==='ArrowRight') player.x += player.speed;
+  if(player.x<0) player.x=0;
+  if(player.x+player.width>canvas.width) player.x=canvas.width-player.width;
+});
+
+// رسم شخصية البنت المحجبة
+function drawPlayer(){
+  // جسم
+  ctx.fillStyle='#ffccaa';
+  ctx.fillRect(player.x+15, player.y+20, 20, 30);
+
+  // رأس
+  ctx.fillStyle='#ffe0bd';
+  ctx.beginPath();
+  ctx.arc(player.x+25, player.y+15, 12, 0, Math.PI*2);
+  ctx.fill();
+
+  // حجاب
+  ctx.fillStyle='#6c63ff';
+  ctx.beginPath();
+  ctx.moveTo(player.x+25, player.y+3);
+  ctx.lineTo(player.x+10, player.y+18);
+  ctx.lineTo(player.x+40, player.y+18);
+  ctx.closePath();
+  ctx.fill();
+
+  // ابتسامة
+  ctx.strokeStyle='#000';
+  ctx.beginPath();
+  ctx.arc(player.x+25, player.y+18, 5, 0, Math.PI);
+  ctx.stroke();
+}
+
+// الصور الرمزية للأطعمة
+const healthyImgs = [
+  'https://i.ibb.co/yk8k1TV/apple.png',
+  'https://i.ibb.co/f9n8XkR/carrot.png',
+  'https://i.ibb.co/58n2dP3/fish.png',
+  'https://i.ibb.co/fqJr1rM/bread.png',
+  'https://i.ibb.co/2S6LJm0/water.png'
+];
+
+const unhealthyImgs = [
+  'https://i.ibb.co/f8qzX0g/burger.png',
+  'https://i.ibb.co/QQ5H7Zw/fries.png',
+  'https://i.ibb.co/XsXw1B2/cake.png',
+  'https://i.ibb.co/YfQy4Lh/soda.png'
+];
+
+function spawnFood() {
+  const isHealthy = Math.random()<0.6;
+  const imgSrc = isHealthy ? healthyImgs[Math.floor(Math.random()*healthyImgs.length)] :
+                            unhealthyImgs[Math.floor(Math.random()*unhealthyImgs.length)];
+  const img = new Image();
+  img.src = imgSrc;
+  foods.push({x:Math.random()*450, y:-50, width:50, height:50, img:img, healthy:isHealthy});
+}
+
+function update() {
+  if(gameOver) return;
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // رسم الشخصية
+  drawPlayer();
+
+  // تحريك ورسم الأطعمة
+  for(let i=foods.length-1; i>=0; i--){
+    foods[i].y += foodSpeed;
+    ctx.drawImage(foods[i].img, foods[i].x, foods[i].y, foods[i].width, foods[i].height);
+
+    // الاصطدام
+    if(foods[i].y + foods[i].height > player.y && foods[i].y < player.y + player.height &&
+       foods[i].x + foods[i].width > player.x && foods[i].x < player.x + player.width) {
+         if(foods[i].healthy){
+           score++;
+           soundHealthy.play();
+         } else {
+           score--;
+           soundUnhealthy.play();
+         }
+         foods.splice(i,1);
+    }
+
+    if(foods[i] && foods[i].y>canvas.height) foods.splice(i,1);
+  }
+
+  document.getElementById('scoreBoard').innerText = 'النقاط: ' + score;
+
+  requestAnimationFrame(update);
+}
+
+setInterval(()=>{ if(!gameOver) spawnFood(); }, 1000);
+
+setTimeout(()=>{ 
+  gameOver=true; 
+  showResult();
+}, 30000);
+
+function showResult(){
+  const messageDiv = document.getElementById('message');
+  let healthyPercent = score/10;
+  let text='', info='';
+  if(healthyPercent > 0.7){
+    text = 'رائع! جسمك ممتنّ لك 🌟 استمر في أسلوب حياتك الصحي!';
+    info = 'تناول الأطعمة الغنية بالألياف يساعد على الشعور بالشبع ويحافظ على صحة الجهاز الهضمي.';
+  } else if(healthyPercent > 0.3){
+    text = 'جيد! أنت في الطريق الصحيح 👏 حاول اختيار الطعام الصحي أكثر المرات القادمة.';
+    info = 'تناول الماء قبل الوجبات يساعدك على التحكم بالجوع.';
+  } else {
+    text = 'أوه لا! يبدو أنك أكثرت من الوجبات السريعة 😅 حاول التوازن في المرة القادمة.';
+    info = 'ممارسة الرياضة 30 دقيقة يوميًا تساعد على تحسين المزاج والحفاظ على اللياقة.';
+  }
+  messageDiv.style.display='block';
+  messageDiv.innerHTML = `<p>${text}</p><p>${info}</p>`;
+}
+
+update();
+</script>
+
+</body>
+</html>
